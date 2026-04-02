@@ -3,56 +3,241 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cute Puppy Landing Page</title>
+    <title>Simple Minecraft Sandbox</title>
     <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f0f8ff;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            color: #333;
-        }
-        .container {
+        body { margin: 0; overflow: hidden; font-family: 'Courier New', Courier, monospace; }
+        #instructions {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
             text-align: center;
-            background: white;
-            padding: 2rem;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            max-width: 500px;
-            width: 90%;
+            cursor: pointer;
+            z-index: 10;
         }
-        h1 {
-            color: #ff6b6b;
-            margin-bottom: 1rem;
+        #hud {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            z-index: 5;
+            user-select: none;
         }
-        p {
-            font-size: 1.1rem;
-            margin-bottom: 2rem;
-        }
-        img {
-            max-width: 100%;
-            height: auto;
-            border-radius: 10px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        }
-        .footer {
-            margin-top: 2rem;
-            font-size: 0.8rem;
-            color: #777;
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            border: 2px dashed rgba(255, 255, 255, 0.5);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 5;
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>Welcome to Puppy Paradise!</h1>
-        <p>Meet our cutest member of the week. Isn't he adorable?</p>
-        <img src="https://images.unsplash.com/photo-1517849845537-4d257902454a?auto=format&fit=crop&w=1000&q=80" alt="A cute black pug puppy wearing a sweater">
-        <div class="footer">
-            <p>Built with ❤️ for Puppy Lovers</p>
-        </div>
+    <div id="instructions">
+        <h1>Simple Voxel Sandbox</h1>
+        <p>Click to Play</p>
+        <p>(W, A, S, D / Arrows = Move, Mouse = Look, Click = Punch Trees)</p>
     </div>
+    <div id="hud">Items: <span id="itemCount">0</span></div>
+    <div id="crosshair"></div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        // Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb); // Sky blue
+        scene.fog = new THREE.Fog(0x87ceeb, 0, 750);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.y = 1.6; // Eyes at average human height
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Lighting
+        const light = new THREE.HemisphereLight(0xeeeeff, 0x777788, 2.5);
+        light.position.set(0.5, 1, 0.75);
+        scene.add(light);
+
+        // Controls
+        const controls = new PointerLockControls(camera, document.body);
+        const instructions = document.getElementById('instructions');
+
+        instructions.addEventListener('click', () => {
+            controls.lock();
+        });
+
+        controls.addEventListener('lock', () => {
+            instructions.style.display = 'none';
+        });
+
+        controls.addEventListener('unlock', () => {
+            instructions.style.display = 'block';
+        });
+
+        scene.add(controls.getObject());
+
+        // Floor (Grass Plane)
+        const planeGeometry = new THREE.PlaneGeometry(100, 100);
+        const planeMaterial = new THREE.MeshLambertMaterial({ color: 0x228b22 });
+        const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+        plane.rotation.x = -Math.PI / 2;
+        scene.add(plane);
+
+        // Box Geometry for voxels
+        const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+        const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+        const leavesMaterial = new THREE.MeshLambertMaterial({ color: 0x006400 });
+
+        const interactableObjects = [];
+
+        function createTree(x, z) {
+            const trunkHeight = 3 + Math.floor(Math.random() * 2);
+            for (let i = 0; i < trunkHeight; i++) {
+                const trunk = new THREE.Mesh(boxGeometry, trunkMaterial);
+                trunk.position.set(x, i + 0.5, z);
+                scene.add(trunk);
+                interactableObjects.push(trunk);
+            }
+            const leaves = new THREE.Mesh(boxGeometry, leavesMaterial);
+            leaves.scale.set(3, 2, 3);
+            leaves.position.set(x, trunkHeight + 1, z);
+            scene.add(leaves);
+            interactableObjects.push(leaves);
+        }
+
+        // Randomly scatter trees
+        for (let i = 0; i < 20; i++) {
+            const tx = (Math.random() - 0.5) * 60;
+            const tz = (Math.random() - 0.5) * 60;
+            createTree(tx, tz);
+        }
+
+        // Raycasting for punching
+        const raycaster = new THREE.Raycaster();
+        const center = new THREE.Vector2(0, 0); // Always center of screen
+        let items = 0;
+        const itemCountSpan = document.getElementById('itemCount');
+
+        document.addEventListener('mousedown', (event) => {
+            if (controls.isLocked) {
+                // Raycast from camera center
+                raycaster.setFromCamera(center, camera);
+                const intersects = raycaster.intersectObjects(interactableObjects);
+
+                if (intersects.length > 0) {
+                    const intersected = intersects[0].object;
+                    // Limit reach to ~4 units
+                    if (intersects[0].distance < 4) {
+                        scene.remove(intersected);
+                        // Remove from interactable array
+                        const index = interactableObjects.indexOf(intersected);
+                        if (index > -1) {
+                            interactableObjects.splice(index, 1);
+                        }
+                        // Increment items
+                        items++;
+                        itemCountSpan.textContent = items;
+                    }
+                }
+            }
+        });
+
+        // Movement
+        const moveSpeed = 40.0;
+        const velocity = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+        let moveForward = false;
+        let moveBackward = false;
+        let moveLeft = false;
+        let moveRight = false;
+
+        const onKeyDown = (event) => {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW': moveForward = true; break;
+                case 'ArrowLeft':
+                case 'KeyA': moveLeft = true; break;
+                case 'ArrowDown':
+                case 'KeyS': moveBackward = true; break;
+                case 'ArrowRight':
+                case 'KeyD': moveRight = true; break;
+            }
+        };
+
+        const onKeyUp = (event) => {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW': moveForward = false; break;
+                case 'ArrowLeft':
+                case 'KeyA': moveLeft = false; break;
+                case 'ArrowDown':
+                case 'KeyS': moveBackward = false; break;
+                case 'ArrowRight':
+                case 'KeyD': moveRight = false; break;
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onKeyUp);
+
+        // Animation Loop
+        let prevTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (controls.isLocked) {
+                const time = performance.now();
+                const delta = (time - prevTime) / 1000;
+
+                velocity.x -= velocity.x * 10.0 * delta;
+                velocity.z -= velocity.z * 10.0 * delta;
+
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                if (moveForward || moveBackward) velocity.z -= direction.z * moveSpeed * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * moveSpeed * delta;
+
+                controls.moveRight(-velocity.x * delta);
+                controls.moveForward(-velocity.z * delta);
+
+                prevTime = time;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
 </body>
 </html>
